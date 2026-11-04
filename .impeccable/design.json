@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-03T11:19:00Z",
+  "title": "Design System: JSON Formatter",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Obsidian Primary",
+        "canonical": "#171717",
+        "tonalRamp": ["#0a0a0a", "#171717", "#262626", "#404040", "#737373", "#a1a1a1", "#e5e5e5", "#fafafa"]
+      },
+      "neutral-bg": {
+        "role": "neutral",
+        "displayName": "Base Canvas",
+        "canonical": "#ffffff",
+        "tonalRamp": ["#0a0a0a", "#171717", "#262626", "#525252", "#a3a3a3", "#e5e5e5", "#f5f5f5", "#ffffff"]
+      },
+      "accent": {
+        "role": "accent",
+        "displayName": "Precision Blue",
+        "canonical": "#155dfc",
+        "tonalRamp": ["#082a7a", "#0d42b3", "#155dfc", "#3b82f6", "#60a5fa", "#93c5fd", "#bfdbfe", "#eff6ff"]
+      },
+      "syntax-key": {
+        "role": "syntax",
+        "displayName": "Syntax Key Purple",
+        "canonical": "#a626a4",
+        "tonalRamp": ["#4a0e49", "#781b76", "#a626a4", "#c04ac0", "#d673d6", "#e8a4e8", "#f4d0f4", "#fdf4fd"]
+      },
+      "syntax-string": {
+        "role": "syntax",
+        "displayName": "Syntax String Green",
+        "canonical": "#2e7d32",
+        "tonalRamp": ["#0e3811", "#1b5e20", "#2e7d32", "#388e3c", "#4caf50", "#81c784", "#c8e6c9", "#e8f5e9"]
+      },
+      "status-error": {
+        "role": "status",
+        "displayName": "Diagnostic Red",
+        "canonical": "#cc0012",
+        "tonalRamp": ["#5c0008", "#8f000d", "#cc0012", "#e53935", "#ef5350", "#e57373", "#ffcdd2", "#ffebee"]
+      }
+    },
+    "typographyMeta": {
+      "title": { "displayName": "Title", "purpose": "Wordmark and modal headings" },
+      "body": { "displayName": "Body", "purpose": "Primary UI chrome and inspectable labels" },
+      "code": { "displayName": "Code/Data", "purpose": "JSON syntax, raw text, and path references" },
+      "label": { "displayName": "Label", "purpose": "Tabular counts and field descriptors" }
+    },
+    "shadows": [
+      {
+        "name": "toast-ambient",
+        "value": "0 4px 12px rgba(0, 0, 0, 0.15)",
+        "purpose": "Transient floating status toast notifications"
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 2px var(--jl-accent-soft), 0 0 0 4px var(--jl-accent)",
+        "purpose": "Keyboard navigation focus ring"
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "State transitions and collapsible node chevron rotation"
+      }
+    ],
+    "breakpoints": [
+      { "name": "tool-fixed", "value": "800px" },
+      { "name": "page-fluid", "value": "100%" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary action button with high-contrast obsidian background.",
+      "html": "<button class=\"ds-btn-primary\">Format</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 10px; border: 1px solid #171717; border-radius: 6px; background: #171717; color: #fafafa; font-family: 'Geist', system-ui, sans-serif; font-size: 12px; font-weight: 500; cursor: pointer; transition: background 0.15s ease; } .ds-btn-primary:hover { background: #262626; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outlined utility button for secondary actions like Clear, Copy, and Download.",
+      "html": "<button class=\"ds-btn-secondary\">Copy</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 10px; border: 1px solid #8f8f8f; border-radius: 6px; background: #ffffff; color: #0a0a0a; font-family: 'Geist', system-ui, sans-serif; font-size: 12px; font-weight: 500; cursor: pointer; transition: background 0.15s ease; } .ds-btn-secondary:hover { background: #f5f5f5; }"
+    },
+    {
+      "name": "Icon Button",
+      "kind": "button",
+      "refersTo": "button-icon",
+      "description": "Compact 24x24 hit area button for pane actions and inline navigation.",
+      "html": "<button class=\"ds-btn-icon\" aria-label=\"Settings\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z\"/></svg></button>",
+      "css": ".ds-btn-icon { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: transparent; color: #737373; cursor: pointer; } .ds-btn-icon:hover { background: #f5f5f5; color: #0a0a0a; }"
+    },
+    {
+      "name": "View Mode Tabs",
+      "kind": "nav",
+      "refersTo": "tab-group",
+      "description": "Segmented tab control switching between Tree, Formatted, and Raw views.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button class=\"ds-tab is-active\" role=\"tab\" aria-selected=\"true\">Tree</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\">Formatted</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\">Raw</button></div>",
+      "css": ".ds-tabs { display: flex; gap: 2px; } .ds-tab { height: 26px; padding: 0 10px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: #737373; font-family: 'Geist', system-ui, sans-serif; font-size: 12px; cursor: pointer; } .ds-tab.is-active { background: #f5f5f5; color: #0a0a0a; font-weight: 600; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Precision Vernier",
+    "overview": "JSON Formatter is designed as an ultra-reliable, high-density developer instrument. Every pixel, character, and line serves clarity, inspectability, and rapid cognitive parsing. Like a fine mechanical vernier caliper, it prizes exact measurement over visual ornament.",
+    "keyCharacteristics": [
+      "Zero Distraction Chrome: Clean neutral surfaces, subtle 1px dividers, and compact toolbars.",
+      "Surgical Typography: Monospace code display with exact line heights, paired with modern geometric sans for controls and labels.",
+      "Accessible Syntax Density: One Light / One Dark Pro syntax palettes tuned for rigorous contrast (≥4.5:1 text, ≥3:1 interactive controls).",
+      "Dual-Surface Unity: Identical visual tokens and components shared between popup tool mode and full-page content script mode."
+    ],
+    "rules": [
+      {
+        "name": "The Instrument Restraint Rule",
+        "body": "Color is reserved exclusively for syntax discrimination, focus navigation, and error recovery. Decorative tints or brand washes are forbidden in the data viewport.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Precision Rule",
+        "body": "All JSON keys, values, line numbers, and byte sizes must render in Geist Mono with tabular numbers (font-variant-numeric: tabular-nums).",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-at-Rest Rule",
+        "body": "All persistent panels, sidebars, buttons, and rows sit on the same elevation plane at rest. Shadows appear only for temporary floating toasts or focus rings.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do preserve exact lexemes for numbers and duplicate keys in all views.",
+      "Do ensure all interactive controls have a minimum touch/click target of 24×24px.",
+      "Do maintain a minimum contrast ratio of 4.5:1 for body and syntax text against canvas backgrounds.",
+      "Do support full keyboard navigation for the tree view with roving tabindex and visible focus rings."
+    ],
+    "donts": [
+      "Don't use decorative drop shadows or colored ambient glows on standard UI panels.",
+      "Don't truncate large numbers or convert big integers to floating point numbers.",
+      "Don't collapse or drop duplicate object keys.",
+      "Don't load external fonts, scripts, or analytics over the network."
+    ]
+  }
+}
