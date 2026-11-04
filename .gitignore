@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.DS_Store
+*.log
+.impeccable/critique/
+.impeccable/live/
+.scratch/critique/
+.scratch/probe*
+
