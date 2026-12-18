@@ -23,8 +23,8 @@
 
 JSON Formatter is a Chrome Manifest V3 extension with two surfaces that share one local formatter and viewer:
 
-1. **Auto-format pages** — opening an `application/json` (or `+json`) URL replaces the raw response with Tree, Formatted, and Raw views. A malformed response is left untouched and gets a small badge that opens the error viewer.
-2. **Popup tool** — paste JSON, drop or browse for a `.json` file, validate, repair, search, format, copy, and download. It works offline.
+1. **Auto-format pages** — opening an `application/json` (or `+json`) URL replaces the raw response with Formatted (the default) and Raw views. A malformed response is left untouched and gets a small badge that opens the error viewer.
+2. **Popup tool** — paste JSON, drop or browse for a `.json` file, validate, repair, format, copy, and download. It works offline.
 
 Everything runs in the browser. The extension makes no network requests, collects no analytics, and stores no documents; document text stays in memory.
 
@@ -32,13 +32,13 @@ Everything runs in the browser. The extension makes no network requests, collect
 
 - **Strict RFC 8259 parser** — exact 1-based line/column errors with a source excerpt.
 - **Lossless values** — duplicate keys are kept and reported with their path and line; numbers render from their original lexeme, so values beyond `2^53` are not rounded.
-- **Tree view** — ARIA semantics, keyboard navigation, item counts, type colours, Expand/Collapse all, and per-node copy for JSON and JSON paths.
-- **VSCode-style search** — keys and scalar values, next/previous navigation, current-match highlighting, match case, whole word, regular expressions, ancestor auto-expansion, and a capped result set with the full count.
+- **Two views** — Formatted (indented, syntax-highlighted, and the default) and Raw (exactly what was received), with an optional wrap for long lines.
+- **JSON colour palettes** — Default, GitHub, and Solarized, each with light and dark variants measured at 4.5:1 or better.
 - **Formatting** — 2 spaces, 4 spaces, or tabs; minify; recursive stable key sorting.
 - **Repair** — comments, single-quoted strings, unquoted keys, and trailing commas, with a report of the fixes applied.
 - **Statistics** — bytes, keys, objects, arrays, maximum depth, and scalar type counts.
 - **Files and clipboard** — `.json` import by browse or drag-and-drop, copy with a fallback, and download with a filename derived from the source.
-- **Themes and settings** — light, dark, and system themes; indent, sort, and auto-format preferences persist through `chrome.storage.sync` with a local fallback.
+- **Themes and settings** — light, dark, and system themes; indent, sort keys, wrap long lines, JSON syntax palette, and auto-format preferences persist through `chrome.storage.sync` with a local fallback.
 - **Page controls** — **Restore page** removes the overlay and leaves an **Open JSON Formatter** badge; the auto-format toggle can disable page replacement globally.
 - **Large-document guards** — documents over 25 MB are rejected instead of freezing the tab.
 
@@ -52,15 +52,15 @@ Everything runs in the browser. The extension makes no network requests, collect
 | Language        | TypeScript 7 (strict, `noEmit`)                                                   |
 | Parsing         | Custom recursive-descent JSON parser (no `JSON.parse` on a Document)              |
 | Testing         | [Vitest 5](https://vitest.dev) + jsdom · [Playwright](https://playwright.dev) e2e |
-| Fonts           | Geist and Geist Mono, bundled locally                                             |
+| Fonts           | Noto Sans and JetBrains Mono, bundled locally (shadcn preset b3ERXGwGGG)          |
 | Package manager | npm (`package-lock.json`)                                                         |
 
 ## Project structure
 
 ```
 src/
-  core/                 parser, formatter, stats, paths, search, repair, page detection
-  ui/                   shared Preact viewer (App, TreeView, CodeView, SearchBar, ErrorPanel, StatsFooter)
+  core/                 parser, formatter, stats, paths, repair, page detection
+  ui/                   shared Preact viewer (App, CodeView, ErrorPanel, StatsFooter)
   popup/                toolbar popup entry (index.html + main.tsx)
   content/              content-script entry; mounts the viewer in a shadow root
   shared/               settings, theme, clipboard, download adapters
@@ -111,7 +111,7 @@ Then load the built extension:
 | `npm run verify`        | Check the built manifest, bundles, and remote calls           |
 | `npm run icons`         | Regenerate `public/icons/*.png` from `public/icons/icon.svg`  |
 | `npm run e2e`           | Playwright against `dist/` in Chromium                        |
-| `npm run perf`          | Measure large-document parse, search, and view timings        |
+| `npm run perf`          | Measure large-document parse and view timings                 |
 
 `npm run e2e` expects a fresh `dist/` from `npm run build`. If Playwright's browser is not installed, run `npx playwright install chromium` once.
 
@@ -122,19 +122,19 @@ None. The extension reads no environment variables or `.env` files.
 ## Usage
 
 1. **Open a JSON page** — a response with a JSON media type is replaced by the viewer automatically; a single-`<pre>` JSON document is also detected.
-2. **Inspect** — switch between Tree, Formatted, and Raw, expand nodes, and use the keyboard to move through the tree.
-3. **Search and format** — search keys and values, change indentation, sort keys, or minify.
+2. **Inspect** — switch between Formatted and Raw, and turn on wrapping when a line is too long.
+3. **Format** — change indentation, sort keys, minify, or pick a JSON colour palette.
 4. **Repair invalid JSON** — paste near-JSON, review the reported fixes, and apply them.
-5. **Copy or download** — copy the current view, a node's JSON, or its JSON path; download the formatted document.
+5. **Copy or download** — copy the current view or download the formatted document.
 6. **Restore or reopen** — use **Restore page** to remove the overlay; the remaining badge reopens the viewer.
 7. **Use the popup offline** — paste or drop a file with no network connection.
 
 ## Notes
 
-- **Permissions** — `storage` remembers four settings; the content script matches `http://*/*` and `https://*/*`, runs only in the top frame at `document_end`, and stays dormant on ordinary pages.
+- **Permissions** — `storage` remembers six settings; the content script matches `http://*/*` and `https://*/*`, runs only in the top frame at `document_end`, and stays dormant on ordinary pages.
 - **Privacy** — no host permissions beyond the declared content-script matches, no background service worker, no remote code, remote fonts, or runtime network calls. See [docs/privacy.md](docs/privacy.md).
-- **Limits** — 25 MB maximum document, 500 levels of nesting, Expand all guarded at 50,000 nodes; documents over 5 MB or 20,000 nodes start collapsed.
+- **Limits** — 25 MB maximum document, 500 levels of nesting; above 1 MB the text view switches to a virtualized window that colours only the visible lines.
 - **Chrome only** — there is no signed `.crx` and no Firefox target.
-- **Testing** — Vitest covers the parser, formatter, stats, paths, repair, search, page detection, settings, clipboard fallback, and the viewer; `scripts/e2e.mjs` drives the built extension in Chromium.
+- **Testing** — Vitest covers the parser, formatter, stats, paths, repair, page detection, settings, clipboard fallback, and the viewer; `scripts/e2e.mjs` drives the built extension in Chromium.
 - **Store readiness** — [listing copy](docs/store/listing.md), [privacy policy](docs/privacy.md), and the QA notes in `.scratch/json-formatter-extension/issues/`. A Chrome Web Store submission still needs a public privacy-policy URL, support URL, screenshots, and a signed review pass.
 - **License** — MIT (see [LICENSE](LICENSE)).

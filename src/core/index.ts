@@ -23,5 +23,3 @@ export { repairText } from './repair';
 export type { RepairKind, RepairResult } from './repair';
 export { isJsonContentType, looksLikeJson, detectJsonPage } from './detect';
 export type { DetectionReason, PageDetection, PageDetectionInput } from './detect';
-export { searchDocument, scalarText } from './search';
-export type { SearchMatch, SearchMatchKind, SearchResult } from './search';

@@ -17,9 +17,18 @@ describe('settings storage', () => {
       wrapLines: true,
       theme: 'dark' as const,
       autoFormat: false,
+      syntaxPalette: 'solarized' as const,
     };
     await saveSettings(custom);
     expect(await loadSettings()).toEqual(custom);
+  });
+
+  it('normalizes an unknown syntax palette to the default', async () => {
+    window.localStorage.setItem(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({ syntaxPalette: 'neon-pink' }),
+    );
+    expect((await loadSettings()).syntaxPalette).toBe(DEFAULT_SETTINGS.syntaxPalette);
   });
 
   it('normalizes invalid stored values', async () => {
@@ -43,6 +52,7 @@ describe('settings storage', () => {
         wrapLines: false,
         theme: 'light',
         autoFormat: true,
+        syntaxPalette: 'github',
       },
     };
     const chromeMock = {
@@ -65,6 +75,7 @@ describe('settings storage', () => {
         wrapLines: false,
         theme: 'light',
         autoFormat: true,
+        syntaxPalette: 'github',
       });
     } finally {
       Object.assign(globalThis, { chrome: original });

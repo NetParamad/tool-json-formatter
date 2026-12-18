@@ -15,26 +15,50 @@ function codeText(container: Element): string {
 }
 
 describe("App", () => {
-  it("renders a parsed document as a tree", () => {
-    const { container } = renderTool('{"a":1,"b":[true,null]}');
-    expect(screen.getByRole("tree")).toBeTruthy();
-    expect(container.textContent).toContain("a");
-    expect(container.textContent).toContain("1");
-    expect(container.textContent).toContain("true");
-    expect(container.textContent).toContain("null");
-  });
-
-  it("switches between tree, formatted, and raw views", () => {
+  it("applies and switches the JSON syntax colour palette", () => {
     const { container } = renderTool('{"a":1}');
 
+    expect(container.querySelector(".jl-root")?.getAttribute("data-syntax")).toBe("default");
+
+    fireEvent.click(screen.getByRole("button", { name: "Formatting options" }));
+    const picker = screen.getByLabelText("Colors") as HTMLSelectElement;
+    fireEvent.change(picker, { target: { value: "github" } });
+
+    expect(container.querySelector(".jl-root")?.getAttribute("data-syntax")).toBe("github");
+  });
+
+  it("keeps JSON colours in the large-document fallback", () => {
+    const { container } = renderTool(`{"big":"${"y".repeat(1_000_001)}"}`);
+
     fireEvent.click(screen.getByRole("tab", { name: "Formatted" }));
+    expect(screen.getByText(/Large document/)).toBeTruthy();
+    expect(container.querySelectorAll(".jl-token-key").length).toBeGreaterThan(0);
+  });
+
+  it("opens on the Formatted view with only Formatted and Raw available", () => {
+    const { container } = renderTool('{"a":1}');
+
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Formatted",
+      "Raw",
+    ]);
+    expect(
+      screen.getByRole("tab", { name: "Formatted" }).getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(codeText(container)).toBe('{\n  "a": 1\n}');
+    expect(screen.queryByRole("tree")).toBeNull();
+  });
+
+  it("switches between the formatted and raw views", () => {
+    const { container } = renderTool('{"a":1}');
+
     expect(codeText(container)).toBe('{\n  "a": 1\n}');
 
     fireEvent.click(screen.getByRole("tab", { name: "Raw" }));
     expect(codeText(container)).toBe('{"a":1}');
 
-    fireEvent.click(screen.getByRole("tab", { name: "Tree" }));
-    expect(screen.getByRole("tree")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Formatted" }));
+    expect(codeText(container)).toBe('{\n  "a": 1\n}');
   });
 
   it("highlights formatted and raw JSON tokens", () => {
@@ -49,15 +73,6 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Raw" }));
     expect(codeText(container)).toBe('{"a":1,"b":"x","c":true}');
     expect(container.querySelectorAll(".jl-token-key").length).toBe(3);
-  });
-
-  it("collapses a container when its row is clicked", () => {
-    renderTool('{"a":{"b":1}}');
-    expect(screen.getByText("b")).toBeTruthy();
-
-    fireEvent.click(screen.getByText("a"));
-
-    expect(screen.queryByText("b")).toBeNull();
   });
 
   it("shows an error with the exact location for invalid JSON", () => {
@@ -79,101 +94,10 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("button", { name: "Repair JSON" }));
 
     await waitFor(() => {
-      expect(screen.getByRole("tree")).toBeTruthy();
+      expect(codeText(container)).toContain('"JSON Formatter"');
     });
     expect(container.textContent).toContain("JSON Formatter");
     expect(screen.getByRole("status").textContent).toContain("Applied");
-  });
-
-  it("searches keys and values and expands matching branches", () => {
-    const { container } = renderTool(
-      '{"user":{"name":"Ada","roles":["admin","user"]}}',
-    );
-    expect(container.textContent).not.toContain("admin");
-
-    fireEvent.input(screen.getByLabelText("Search keys and values"), {
-      target: { value: "admin" },
-    });
-
-    expect(screen.getByText("1 of 1")).toBeTruthy();
-    expect(container.textContent).toContain("admin");
-  });
-
-  it("navigates search matches and marks the current match", () => {
-    const { container } = renderTool('{"a":"one","b":"one"}');
-
-    fireEvent.input(screen.getByLabelText("Search keys and values"), {
-      target: { value: "one" },
-    });
-
-    expect(screen.getByText("1 of 2")).toBeTruthy();
-    expect(container.querySelector(".is-active-match")?.textContent).toContain(
-      "a",
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Next match" }));
-    expect(screen.getByText("2 of 2")).toBeTruthy();
-    expect(container.querySelector(".is-active-match")?.textContent).toContain(
-      "b",
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Previous match" }));
-    expect(screen.getByText("1 of 2")).toBeTruthy();
-  });
-
-  it("windows very large containers around the active search match", () => {
-    const items = Array.from({ length: 300 }, (_, index) =>
-      index === 299 ? "needle" : `item-${index}`,
-    );
-    const { container } = renderTool(JSON.stringify({ items }));
-    const initialRows = container.querySelectorAll('[role="treeitem"]').length;
-    expect(initialRows).toBeGreaterThan(200);
-    expect(initialRows).toBeLessThan(300);
-
-    fireEvent.input(screen.getByLabelText("Search keys and values"), {
-      target: { value: "needle" },
-    });
-
-    const rows = container.querySelectorAll('[role="treeitem"]');
-    expect(rows.length).toBeLessThan(100);
-    expect(container.querySelector(".is-active-match")?.textContent).toContain(
-      "needle",
-    );
-  });
-
-  it("pages large containers without rendering everything at once", () => {
-    const items = Array.from({ length: 300 }, (_, index) => `item-${index}`);
-    const { container } = renderTool(JSON.stringify({ items }));
-    expect(container.querySelectorAll('[role="treeitem"]').length).toBe(202);
-
-    fireEvent.click(screen.getByRole("button", { name: "Show 100 more" }));
-    expect(container.querySelectorAll('[role="treeitem"]').length).toBe(302);
-  });
-
-  it("applies case-sensitive and whole-word search options", () => {
-    renderTool('{"Ada":"one","ada":"one","java":"two"}');
-
-    fireEvent.input(screen.getByLabelText("Search keys and values"), {
-      target: { value: "ADA" },
-    });
-    expect(screen.getByText("1 of 2")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Match case" }));
-    expect(screen.getByText("No matches")).toBeTruthy();
-
-    fireEvent.input(screen.getByLabelText("Search keys and values"), {
-      target: { value: "java" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Match whole word" }));
-    expect(screen.getByText("1 of 1")).toBeTruthy();
-
-    fireEvent.input(screen.getByLabelText("Search keys and values"), {
-      target: { value: "^Ada$" },
-    });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Use regular expression" }),
-    );
-    expect(screen.getByText("1 of 1")).toBeTruthy();
   });
 
   it("warns about duplicate keys without dropping them", () => {
@@ -185,12 +109,17 @@ describe("App", () => {
   });
 
   it("shows the empty state and loads a sample", async () => {
-    renderTool("");
+    const { container } = renderTool("");
     expect(screen.getByText("Make JSON readable")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/search/i);
+    expect(container.querySelector(".jl-root > .jl-grid-page .jl-grid-lines")).toBeTruthy();
+    expect(container.querySelector(".jl-root > .jl-grid-page .jl-grid-fade")).toBeTruthy();
+    expect(container.querySelector(".jl-empty .jl-grid-background")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try a sample" }));
     await waitFor(() => {
-      expect(screen.getByRole("tree")).toBeTruthy();
+      expect(codeText(container).length).toBeGreaterThan(0);
     });
+    expect(container.querySelector(".jl-root > .jl-grid-page .jl-grid-lines")).toBeTruthy();
   });
 
   it("copies the current view through the clipboard", async () => {
@@ -210,42 +139,88 @@ describe("App", () => {
 
   it("keeps only the active view tab in the tab order", () => {
     renderTool('{"a":1}');
-    const treeTab = screen.getByRole("tab", { name: "Tree" });
     const formattedTab = screen.getByRole("tab", { name: "Formatted" });
+    const rawTab = screen.getByRole("tab", { name: "Raw" });
 
-    expect(treeTab.tabIndex).toBe(0);
-    expect(formattedTab.tabIndex).toBe(-1);
-    expect(treeTab.getAttribute("aria-controls")).toBe("jl-view-panel");
-
-    fireEvent.keyDown(treeTab, { key: "ArrowRight" });
-
-    expect(formattedTab.getAttribute("aria-selected")).toBe("true");
     expect(formattedTab.tabIndex).toBe(0);
-    expect(document.activeElement).toBe(formattedTab);
-  });
+    expect(rawTab.tabIndex).toBe(-1);
+    expect(formattedTab.getAttribute("aria-controls")).toBe("jl-view-panel");
 
-  it("copies a node path from the keyboard", async () => {
-    const writeText = vi.fn(async () => undefined);
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText },
-      configurable: true,
-    });
+    fireEvent.keyDown(formattedTab, { key: "ArrowRight" });
 
-    const { container } = renderTool('{"a":1}');
-    const row = container.querySelectorAll<HTMLElement>('[role="treeitem"]')[1];
-    expect(row).toBeTruthy();
-    row?.focus();
-
-    fireEvent.keyDown(row as HTMLElement, { key: "p" });
-
-    await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith("$.a");
-    });
+    expect(rawTab.getAttribute("aria-selected")).toBe("true");
+    expect(rawTab.tabIndex).toBe(0);
+    expect(document.activeElement).toBe(rawTab);
   });
 
   it("keeps the hidden file input out of the tab order", () => {
     const { container } = renderTool("");
     const fileInput = container.querySelector('input[type="file"]');
     expect(fileInput?.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("lets the reader pick a theme directly", () => {
+    const { container } = renderTool('{"a":1}');
+    const root = container.querySelector(".jl-root");
+
+    fireEvent.click(screen.getByRole("button", { name: "Dark" }));
+    expect(root?.getAttribute("data-theme")).toBe("dark");
+    expect(
+      screen.getByRole("button", { name: "Dark" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Light" }));
+    expect(root?.getAttribute("data-theme")).toBe("light");
+
+    fireEvent.click(screen.getByRole("button", { name: "Auto" }));
+    expect(root?.getAttribute("data-theme")).toBe("light");
+    expect(
+      screen.getByRole("button", { name: "Auto" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+
+  it("closes the formatting popover with Escape and returns focus to its trigger", () => {
+    renderTool('{"a":1}');
+    const trigger = screen.getByRole("button", { name: "Formatting options" });
+
+    fireEvent.click(trigger);
+    expect(
+      screen.getByRole("dialog", { name: "Formatting options" }),
+    ).toBeTruthy();
+    expect(trigger.getAttribute("aria-controls")).toBe("jl-format-popover");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(
+      screen.queryByRole("dialog", { name: "Formatting options" }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.getAttribute("aria-controls")).toBeNull();
+  });
+
+  it("keeps the drop overlay while a file drag stays inside the input pane", () => {
+    const { container } = renderTool("");
+    const pane = container.querySelector(".jl-input-pane") as HTMLElement;
+    const textarea = container.querySelector(".jl-input") as HTMLTextAreaElement;
+
+    fireEvent.dragOver(textarea, { dataTransfer: { types: ["Files"] } });
+    expect(container.querySelector(".jl-drop-overlay")).toBeTruthy();
+
+    // jsdom has no DragEvent constructor, so provide the relatedTarget the
+    // browser uses to tell an internal child-to-child leave from a real exit.
+    const internalLeave = new Event("dragleave", { bubbles: true });
+    Object.defineProperty(internalLeave, "relatedTarget", { value: pane });
+    fireEvent(textarea, internalLeave);
+    expect(container.querySelector(".jl-drop-overlay")).toBeTruthy();
+
+    fireEvent.dragLeave(pane, { relatedTarget: null });
+    expect(container.querySelector(".jl-drop-overlay")).toBeNull();
+  });
+
+  it("ignores drags that do not carry files", () => {
+    const { container } = renderTool("");
+    const textarea = container.querySelector(".jl-input") as HTMLTextAreaElement;
+
+    fireEvent.dragOver(textarea, { dataTransfer: { types: ["text/plain"] } });
+    expect(container.querySelector(".jl-drop-overlay")).toBeNull();
   });
 });

@@ -17,15 +17,15 @@ Draft copy for version 0.1.0. Replace the bracketed URLs before submitting.
 
 ### Short description (132 characters max)
 
-Format, validate, repair, and explore JSON locally. Opens JSON pages as a readable tree. No network, no tracking.
+Format, validate, repair, and explore JSON locally. Opens JSON pages as a readable formatted view. No network, no tracking.
 
 ## Detailed description
 
 JSON Formatter makes JSON readable without sending it anywhere.
 
-**Auto-format JSON pages.** Open an API URL or any response with a JSON media type and JSON Formatter replaces the raw wall of text with an interactive tree. Switch between Tree, Formatted, and Raw at any time, and use Restore page to return to the exact response the server sent; an Open JSON Formatter badge remains so you can reopen the viewer. If a response is malformed, the page is left alone and a small badge opens the error viewer.
+**Auto-format JSON pages.** Open an API URL or any response with a JSON media type and JSON Formatter replaces the raw wall of text with readable, colour-coded JSON. Switch between Formatted and Raw at any time, and use Restore page to return to the exact response the server sent; an Open JSON Formatter badge remains so you can reopen the viewer. If a response is malformed, the page is left alone and a small badge opens the error viewer.
 
-**A formatter that stays on your machine.** Paste JSON into the popup, drop a `.json` file, or browse for one. The popup formats, validates, repairs, searches with VSCode-style next/previous navigation, match case, whole word, and regular expressions, and downloads entirely offline.
+**A formatter that stays on your machine.** Paste JSON into the popup, drop a `.json` file, or browse for one. The popup formats, validates, repairs, and downloads entirely offline.
 
 **Built for real payloads:**
 
@@ -33,11 +33,10 @@ JSON Formatter makes JSON readable without sending it anywhere.
 - Duplicate keys are preserved and flagged with their path and line.
 - Large numbers are shown exactly as written, including values beyond 2^53.
 - Comments, single quotes, unquoted keys, and trailing commas can be repaired in one click, with a report of what changed.
-- Collapsible tree with item counts, type colours, keyboard navigation, Expand all/Collapse all, and per-node copy for JSON and JSON paths.
-- Search keys and values; matches expand their ancestors and are highlighted.
+- Choose a JSON colour palette (Default, GitHub, or Solarized) and wrap long lines.
 - Structure statistics for bytes, keys, objects, arrays, depth, and value types.
 - 2-space, 4-space, and tab indentation; minify; recursive key sorting.
-- Light, dark, and system themes with a site-matched neutral chrome, One Light/One Dark Pro syntax colours, and bundled Geist/Geist Mono fonts; remembered settings.
+- Light, dark, and system themes with a site-matched neutral chrome, One Light/One Dark Pro syntax colours, and bundled Noto Sans/JetBrains Mono fonts; remembered settings.
 - 25 MB document limit with a clear message instead of a frozen tab.
 
 **Private by construction.** No network requests, no analytics, no accounts, no document storage, and no remote code. JSON stays in browser memory.
@@ -50,7 +49,7 @@ JSON Formatter formats and inspects JSON documents locally, including automatica
 
 ### `storage`
 
-Stores four preferences: indent style, sort-by-default, theme, and the auto-format toggle. No document content is stored. The values are tiny and sync through the user's Chrome profile when Chrome sync is enabled.
+Stores six preferences: indent style, sort keys, wrap long lines, theme, JSON syntax palette, and the auto-format toggle. No document content is stored. The values are tiny and sync through the user's Chrome profile when Chrome sync is enabled.
 
 ### Host access for `http://*/*` and `https://*/*`
 
@@ -91,9 +90,9 @@ The extension is designed to qualify for the Chrome Web Store's "no data collect
 
 Capture at 1280×800 and 640×400 (store requirement) after a final build:
 
-1. Popup with the sample tree in light mode.
-2. Popup in dark mode with search highlighting a match.
-3. Auto-formatted JSON page with the tree and statistics.
+1. Popup with the sample JSON in light mode.
+2. Popup in dark mode showing the GitHub palette.
+3. Auto-formatted JSON page with the Formatted view and statistics.
 4. Invalid JSON error panel with Repair.
 5. Popup empty state.
 

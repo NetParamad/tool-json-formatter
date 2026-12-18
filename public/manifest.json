@@ -3,7 +3,7 @@
   "name": "JSON Formatter — Formatter & Viewer",
   "short_name": "JSON Formatter",
   "version": "0.1.0",
-  "description": "Automatically formats JSON pages and provides an offline JSON formatter, validator, repair tool, and tree viewer.",
+  "description": "Automatically formats JSON pages and provides an offline JSON formatter, validator, repair tool, and viewer.",
   "minimum_chrome_version": "110",
   "icons": {
     "16": "icons/icon16.png",

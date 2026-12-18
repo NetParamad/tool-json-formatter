@@ -1,7 +1,8 @@
 import { render } from "preact";
 import { detectJsonPage, isJsonContentType } from "../core/detect";
 import { MAX_DOCUMENT_CHARS, parseDocument } from "../core/parser";
-import { loadSettings } from "../shared/settings";
+import { loadSettings, type ThemePreference } from "../shared/settings";
+import { currentSystemTheme, resolveTheme } from "../shared/theme";
 import { App } from "../ui/App";
 import styles from "../ui/styles.css?inline";
 
@@ -24,7 +25,11 @@ function injectStyles(shadow: ShadowRoot): void {
   shadow.appendChild(style);
 }
 
-function mountOverlay(text: string, sourceName: string): void {
+function mountOverlay(
+  text: string,
+  sourceName: string,
+  themePreference: ThemePreference,
+): void {
   if (document.getElementById(OVERLAY_ID)) return;
 
   const host = document.createElement("div");
@@ -46,11 +51,11 @@ function mountOverlay(text: string, sourceName: string): void {
   document.documentElement.style.overflow = "hidden";
   document.documentElement.appendChild(host);
 
-  const unmount = (): void => {
+  const unmount = (theme: ThemePreference = themePreference): void => {
     render(null, container);
     host.remove();
     document.documentElement.style.overflow = previousOverflow;
-    mountBadge(text, sourceName, "Open JSON Formatter");
+    mountBadge(text, sourceName, "Open JSON Formatter", theme);
   };
 
   render(
@@ -58,13 +63,18 @@ function mountOverlay(text: string, sourceName: string): void {
       mode="page"
       initialText={text}
       sourceName={sourceName}
-      onRestore={unmount}
+      onRestore={(theme) => unmount(theme)}
     />,
     container,
   );
 }
 
-function mountBadge(text: string, sourceName: string, label: string): void {
+function mountBadge(
+  text: string,
+  sourceName: string,
+  label: string,
+  themePreference: ThemePreference,
+): void {
   if (document.getElementById(BADGE_ID) || document.getElementById(OVERLAY_ID))
     return;
 
@@ -85,9 +95,16 @@ function mountBadge(text: string, sourceName: string, label: string): void {
   button.textContent = label;
   button.addEventListener("click", () => {
     host.remove();
-    mountOverlay(text, sourceName);
+    mountOverlay(text, sourceName, themePreference);
   });
-  shadow.appendChild(button);
+
+  // The token block lives on `.jl-root`, so the badge needs that scope too.
+  // Without it every `--jl-*` custom property is undefined in the shadow tree.
+  const scope = document.createElement("div");
+  scope.className = "jl-root jl-badge-root";
+  scope.dataset.theme = resolveTheme(themePreference, currentSystemTheme());
+  scope.appendChild(button);
+  shadow.appendChild(scope);
   document.documentElement.appendChild(host);
 }
 
@@ -121,7 +138,7 @@ async function start(): Promise<void> {
 
   const parsed = parseDocument(detection.text);
   if (parsed.ok) {
-    mountOverlay(detection.text, sourceName);
+    mountOverlay(detection.text, sourceName, settings.theme);
     return;
   }
 
@@ -131,7 +148,7 @@ async function start(): Promise<void> {
     detection.text.length > MAX_DOCUMENT_CHARS
       ? "JSON is too large — open JSON Formatter"
       : "Invalid JSON — open JSON Formatter";
-  mountBadge(detection.text, sourceName, label);
+  mountBadge(detection.text, sourceName, label, settings.theme);
 }
 
 void start();

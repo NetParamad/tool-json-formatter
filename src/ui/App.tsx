@@ -10,21 +10,15 @@ import type {
   DocumentStats,
   FormatOptions,
   IndentStyle,
-  JsonNode,
-  JsonPath,
   ParseResult,
   RepairKind,
 } from "../core";
 import {
   MAX_DOCUMENT_CHARS,
-  ancestorsOf,
   computeStats,
   formatDocument,
   parseDocument,
-  pathId,
   repairText,
-  searchDocument,
-  toJsonPath,
 } from "../core";
 import { copyText } from "../shared/clipboard";
 import { downloadFilename, downloadText } from "../shared/download";
@@ -33,13 +27,14 @@ import {
   loadSettings,
   saveSettings,
   type Settings,
+  type SyntaxPalette,
+  type ThemePreference,
 } from "../shared/settings";
-import { nextTheme, resolveTheme, useSystemTheme } from "../shared/theme";
+import { resolveTheme, useSystemTheme } from "../shared/theme";
 import { CodeView } from "./CodeView";
 import { ErrorPanel } from "./ErrorPanel";
-import { SearchBar } from "./SearchBar";
 import { StatsFooter } from "./StatsFooter";
-import { TreeView } from "./TreeView";
+import GridBackground from "../components/grid-background-demo";
 import {
   CloseIcon,
   CopyIcon,
@@ -51,14 +46,13 @@ import {
   UploadIcon,
 } from "./icons";
 
-type ViewKind = "tree" | "formatted" | "raw";
-type ExpansionMode = "default" | "all" | "none";
+type ViewKind = "formatted" | "raw";
 
 export interface AppProps {
   readonly mode: "tool" | "page";
   readonly initialText?: string;
   readonly sourceName?: string;
-  readonly onRestore?: () => void;
+  readonly onRestore?: (theme: ThemePreference) => void;
 }
 
 const SAMPLE = JSON.stringify(
@@ -83,11 +77,9 @@ const SAMPLE = JSON.stringify(
 const MALFORMED_SAMPLE = `{
   // settings file
   name: 'JSON Formatter',
-  features: ['format', 'tree', 'repair',],
+  features: ['format', 'repair',],
   limits: { maxSize: 25, },
 }`;
-
-const MAX_EXPAND_NODES = 50_000;
 
 const REPAIR_LABELS: Record<RepairKind, string> = {
   comments: "comments",
@@ -115,11 +107,11 @@ function sourceLabel(name: string): string {
   }
 }
 
-function themeLabel(preference: Settings["theme"]): string {
-  if (preference === "auto") return "Auto";
-  if (preference === "light") return "Light";
-  return "Dark";
-}
+const THEME_OPTIONS = [
+  { id: "auto", label: "Auto" },
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
+] as const;
 
 export function App({
   mode,
@@ -132,16 +124,7 @@ export function App({
   const [loadedSourceName, setLoadedSourceName] = useState(sourceName);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [minify, setMinify] = useState(false);
-  const [view, setView] = useState<ViewKind>("tree");
-  const [query, setQuery] = useState("");
-  const [caseSensitive, setCaseSensitive] = useState(false);
-  const [wholeWord, setWholeWord] = useState(false);
-  const [regex, setRegex] = useState(false);
-  const [activeMatchIndex, setActiveMatchIndex] = useState(0);
-  const [expansionMode, setExpansionMode] = useState<ExpansionMode>("default");
-  const [overrides, setOverrides] = useState<ReadonlyMap<string, boolean>>(
-    () => new Map(),
-  );
+  const [view, setView] = useState<ViewKind>("formatted");
   const [dragging, setDragging] = useState(false);
   const [toast, setToast] = useState("");
   const [settingsLoaded, setSettingsLoaded] = useState(false);
@@ -149,19 +132,25 @@ export function App({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const formatRef = useRef<HTMLDivElement>(null);
+  const formatButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!formatOpen) return;
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (!target) return;
-      if (!formatRef.current?.contains(target)) setFormatOpen(false);
+      const format = formatRef.current;
+      if (!format) return;
+      // In a shadow root `event.target` is retargeted to the host, which makes
+      // every pointerdown inside the page overlay look like an outside click.
+      // The composed path keeps the real element reachable.
+      if (!event.composedPath().includes(format)) setFormatOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setFormatOpen(false);
+      if (event.key === "Escape") {
+        setFormatOpen(false);
+        formatButtonRef.current?.focus();
+      }
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -195,41 +184,6 @@ export function App({
     [settings.indent, settings.sortKeys, minify],
   );
 
-  const searchResult = useMemo(
-    () =>
-      parsed.ok && query.trim().length > 0
-        ? searchDocument(parsed.root, query, {
-            caseSensitive,
-            wholeWord,
-            regex,
-          })
-        : { matches: [], total: 0, truncated: false },
-    [parsed, query, caseSensitive, wholeWord, regex],
-  );
-
-  const activeIndex =
-    searchResult.matches.length === 0
-      ? 0
-      : Math.min(activeMatchIndex, searchResult.matches.length - 1);
-  const activeMatch = searchResult.matches[activeIndex] ?? null;
-  const activeMatchId = activeMatch ? pathId(activeMatch.path) : "";
-
-  const matchData = useMemo(() => {
-    const keyIds = new Set<string>();
-    const valueIds = new Set<string>();
-    const ancestorIds = new Set<string>();
-    for (const match of searchResult.matches) {
-      if (match.kind === "key") keyIds.add(pathId(match.path));
-      else valueIds.add(pathId(match.path));
-      for (const ancestor of ancestorsOf(match.path))
-        ancestorIds.add(pathId(ancestor));
-    }
-    return { keyIds, valueIds, ancestorIds };
-  }, [searchResult]);
-
-  const defaultDepth =
-    stats && (stats.bytes > 5 * 1024 * 1024 || stats.nodes > 20_000) ? 0 : 2;
-
   const showToast = useCallback((message: string) => {
     setToast(message);
     if (toastTimer.current !== undefined)
@@ -257,91 +211,12 @@ export function App({
     };
   }, []);
 
-  useEffect(() => {
-    setExpansionMode("default");
-    setOverrides(new Map());
-    setQuery("");
-    setActiveMatchIndex(0);
-  }, [debouncedText]);
-
-  const changeQuery = useCallback((next: string) => {
-    setQuery(next);
-    setActiveMatchIndex(0);
-  }, []);
-
-  const goToNextMatch = useCallback(() => {
-    setActiveMatchIndex((current) =>
-      searchResult.matches.length === 0
-        ? 0
-        : (current + 1) % searchResult.matches.length,
-    );
-  }, [searchResult.matches.length]);
-
-  const goToPreviousMatch = useCallback(() => {
-    setActiveMatchIndex((current) =>
-      searchResult.matches.length === 0
-        ? 0
-        : (current - 1 + searchResult.matches.length) %
-          searchResult.matches.length,
-    );
-  }, [searchResult.matches.length]);
-
-  const toggleCaseSensitive = useCallback(() => {
-    setCaseSensitive((current) => !current);
-    setActiveMatchIndex(0);
-  }, []);
-
-  const toggleWholeWord = useCallback(() => {
-    setWholeWord((current) => !current);
-    setActiveMatchIndex(0);
-  }, []);
-
-  const toggleRegex = useCallback(() => {
-    setRegex((current) => !current);
-    setActiveMatchIndex(0);
-  }, []);
-
   const updateSettings = useCallback((patch: Partial<Settings>) => {
     setSettings((previous) => {
       const next = { ...previous, ...patch };
       void saveSettings(next);
       return next;
     });
-  }, []);
-
-  const isExpanded = useCallback(
-    (path: JsonPath, depth: number): boolean => {
-      const id = pathId(path);
-      if (matchData.ancestorIds.has(id)) return true;
-      const override = overrides.get(id);
-      if (override !== undefined) return override;
-      if (expansionMode === "all") return true;
-      if (expansionMode === "none") return false;
-      return depth < defaultDepth;
-    },
-    [matchData, overrides, expansionMode, defaultDepth],
-  );
-
-  const toggleNode = useCallback((path: JsonPath, expanded: boolean) => {
-    setOverrides((previous) => {
-      const next = new Map(previous);
-      next.set(pathId(path), expanded);
-      return next;
-    });
-  }, []);
-
-  const expandAll = useCallback(() => {
-    if (stats && stats.nodes > MAX_EXPAND_NODES) {
-      showToast("Document is too large to expand every node");
-      return;
-    }
-    setOverrides(new Map());
-    setExpansionMode("all");
-  }, [stats, showToast]);
-
-  const collapseAll = useCallback(() => {
-    setOverrides(new Map());
-    setExpansionMode("none");
   }, []);
 
   const formatted = useMemo(
@@ -381,26 +256,6 @@ export function App({
     showToast("Download started");
   }, [parsed, formatOptions, loadedSourceName, mode, sourceName, showToast]);
 
-  const handleCopyNode = useCallback(
-    (node: JsonNode) => {
-      void copyText(
-        formatDocument(node, { indent: "2", minify: false, sortKeys: false }),
-      ).then((copied) =>
-        showToast(copied ? "Value copied" : "Could not access the clipboard"),
-      );
-    },
-    [showToast],
-  );
-
-  const handleCopyPath = useCallback(
-    (path: JsonPath) => {
-      void copyText(toJsonPath(path)).then((copied) =>
-        showToast(copied ? "Path copied" : "Could not access the clipboard"),
-      );
-    },
-    [showToast],
-  );
-
   const handleRepair = useCallback(() => {
     if (!repairPreview || repairPreview.applied.length === 0) return;
     if (mode === "page") {
@@ -425,7 +280,7 @@ export function App({
         const content = await file.text();
         setText(content);
         setLoadedSourceName(file.name);
-        setView("tree");
+        setView("formatted");
         resetInputScroll();
         showToast(`Loaded ${file.name}`);
       } catch {
@@ -439,42 +294,29 @@ export function App({
     fileInputRef.current?.click();
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
-        if (parsed.ok && view === "tree") {
-          event.preventDefault();
-          searchRef.current?.focus();
-          searchRef.current?.select();
-        }
-        return;
-      }
-      if (event.key === "F3" && parsed.ok && view === "tree") {
-        event.preventDefault();
-        if (event.shiftKey) goToPreviousMatch();
-        else goToNextMatch();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [parsed.ok, view, goToNextMatch, goToPreviousMatch]);
-
   const showEmpty = mode === "tool" && debouncedText.trim().length === 0;
 
   const formatPopover = (
-    <div class="jl-popover jl-format-popover" role="dialog" aria-label="Formatting options">
+    <div
+      id="jl-format-popover"
+      class="jl-popover jl-format-popover"
+      role="dialog"
+      aria-label="Formatting options"
+    >
       <label class="jl-field">
         <span>Indent</span>
-        <select
-          value={settings.indent}
-          onChange={(event) =>
-            updateSettings({ indent: event.currentTarget.value as IndentStyle })
-          }
-        >
-          <option value="2">2 spaces</option>
-          <option value="4">4 spaces</option>
-          <option value="tab">Tab</option>
-        </select>
+        <span class="jl-select-wrap">
+          <select
+            value={settings.indent}
+            onChange={(event) =>
+              updateSettings({ indent: event.currentTarget.value as IndentStyle })
+            }
+          >
+            <option value="2">2 spaces</option>
+            <option value="4">4 spaces</option>
+            <option value="tab">Tab</option>
+          </select>
+        </span>
       </label>
       <label class="jl-check">
         <input
@@ -504,6 +346,23 @@ export function App({
         />
         Wrap long lines
       </label>
+      <label class="jl-field">
+        <span>Colors</span>
+        <span class="jl-select-wrap">
+          <select
+            value={settings.syntaxPalette}
+            onChange={(event) =>
+              updateSettings({
+                syntaxPalette: event.currentTarget.value as SyntaxPalette,
+              })
+            }
+          >
+            <option value="default">Default</option>
+            <option value="github">GitHub</option>
+            <option value="solarized">Solarized</option>
+          </select>
+        </span>
+      </label>
       {!parsed.ok ? (
         <>
           <div class="jl-popover-divider" />
@@ -524,7 +383,6 @@ export function App({
   );
 
   const tabs: { id: ViewKind; label: string }[] = [
-    { id: "tree", label: "Tree" },
     { id: "formatted", label: "Formatted" },
     { id: "raw", label: "Raw" },
   ];
@@ -546,26 +404,17 @@ export function App({
       );
     }
 
-    if (view === "formatted") return <CodeView text={formatted} wrap={settings.wrapLines} />;
     if (view === "raw") return <CodeView text={activeText} wrap={settings.wrapLines} />;
-    return (
-      <TreeView
-        root={parsed.root}
-        isExpanded={isExpanded}
-        activeMatchId={activeMatchId}
-        activeMatchPath={activeMatch?.path ?? null}
-        onToggle={toggleNode}
-        keyMatchIds={matchData.keyIds}
-        valueMatchIds={matchData.valueIds}
-        sortKeys={settings.sortKeys}
-        onCopyJson={handleCopyNode}
-        onCopyPath={handleCopyPath}
-      />
-    );
+    return <CodeView text={formatted} wrap={settings.wrapLines} />;
   };
 
   return (
-    <div class={`jl-root jl-mode-${mode}`} data-theme={theme}>
+    <div
+      class={`jl-root jl-mode-${mode}`}
+      data-theme={theme}
+      data-syntax={settings.syntaxPalette}
+    >
+      <GridBackground class="jl-grid-page" />
       <header class="jl-header">
         <div class="jl-brand">
           <span class="jl-logo" aria-hidden="true">
@@ -580,19 +429,28 @@ export function App({
         </div>
         <div class="jl-header-actions">
           {mode === "page" && onRestore ? (
-            <button class="jl-btn" type="button" onClick={onRestore}>
+            <button
+              class="jl-btn"
+              type="button"
+              onClick={() => onRestore(settings.theme)}
+            >
               <RestoreIcon />
               Restore page
             </button>
           ) : null}
-          <button
-            class="jl-btn jl-theme-btn"
-            type="button"
-            title={`Theme: ${settings.theme}`}
-            onClick={() => updateSettings({ theme: nextTheme(settings.theme) })}
-          >
-            Theme: {themeLabel(settings.theme)}
-          </button>
+          <div class="jl-theme-switch" role="group" aria-label="Theme">
+            {THEME_OPTIONS.map((option) => (
+              <button
+                key={option.id}
+                class="jl-theme-option"
+                type="button"
+                aria-pressed={settings.theme === option.id}
+                onClick={() => updateSettings({ theme: option.id })}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
 
@@ -603,10 +461,20 @@ export function App({
           <section
             class="jl-input-pane"
             onDragOver={(event) => {
+              if (
+                !Array.from(event.dataTransfer?.types ?? []).includes("Files")
+              ) {
+                return;
+              }
               event.preventDefault();
               setDragging(true);
             }}
-            onDragLeave={() => setDragging(false)}
+            onDragLeave={(event) => {
+              const next = event.relatedTarget;
+              if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
+                setDragging(false);
+              }
+            }}
             onDrop={(event) => {
               event.preventDefault();
               setDragging(false);
@@ -625,7 +493,7 @@ export function App({
                 onClick={() => {
                   setText("");
                   setLoadedSourceName("");
-                  setView("tree");
+                  setView("formatted");
                   resetInputScroll();
                 }}
               >
@@ -714,12 +582,14 @@ export function App({
               {!showEmpty ? (
                 <div class="jl-format" ref={formatRef}>
                   <button
+                    ref={formatButtonRef}
                     class={`jl-btn jl-btn-icon${formatOpen ? " is-active" : ""}`}
                     type="button"
                     title="Formatting options"
                     aria-label="Formatting options"
                     aria-haspopup="dialog"
                     aria-expanded={formatOpen}
+                    aria-controls={formatOpen ? "jl-format-popover" : undefined}
                     onClick={() => setFormatOpen((open) => !open)}
                   >
                     <SlidersIcon />
@@ -737,7 +607,6 @@ export function App({
                 disabled={!parsed.ok && view !== "raw"}
               >
                 <CopyIcon />
-                Copy
               </button>
               <button
                 class="jl-btn jl-btn-icon"
@@ -748,33 +617,10 @@ export function App({
                 disabled={!parsed.ok}
               >
                 <DownloadIcon />
-                Download
               </button>
             </div>
           </div>
 
-          {!showEmpty && parsed.ok && view === "tree" ? (
-            <SearchBar
-              value={query}
-              onChange={changeQuery}
-              activeIndex={activeIndex}
-              matchCount={searchResult.matches.length}
-              total={searchResult.total}
-              truncated={searchResult.truncated}
-              caseSensitive={caseSensitive}
-              wholeWord={wholeWord}
-              regex={regex}
-              invalidRegex={Boolean(searchResult.invalidRegex)}
-              inputRef={searchRef}
-              onNext={goToNextMatch}
-              onPrevious={goToPreviousMatch}
-              onToggleCase={toggleCaseSensitive}
-              onToggleWholeWord={toggleWholeWord}
-              onToggleRegex={toggleRegex}
-              onExpandAll={expandAll}
-              onCollapseAll={collapseAll}
-            />
-          ) : null}
 
           <div
             class="jl-view"
@@ -818,8 +664,7 @@ export function App({
                   </button>
                 </div>
                 <p class="jl-empty-note">
-                  Keeps duplicate keys and original number text · 25 MB limit ·
-                  ⌘F to search
+                  Keeps duplicate keys and original number text · 25 MB limit
                 </p>
                 <p class="jl-empty-note">
                   Everything runs locally in your browser. Nothing is uploaded.

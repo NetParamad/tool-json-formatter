@@ -5,7 +5,7 @@ export type ResolvedTheme = 'light' | 'dark';
 
 const QUERY = '(prefers-color-scheme: dark)';
 
-function currentSystemTheme(): ResolvedTheme {
+export function currentSystemTheme(): ResolvedTheme {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'light';
   return window.matchMedia(QUERY).matches ? 'dark' : 'light';
 }
@@ -29,10 +29,4 @@ export function useSystemTheme(): ResolvedTheme {
 
 export function resolveTheme(preference: ThemePreference, system: ResolvedTheme): ResolvedTheme {
   return preference === 'auto' ? system : preference;
-}
-
-export function nextTheme(preference: ThemePreference): ThemePreference {
-  if (preference === 'auto') return 'light';
-  if (preference === 'light') return 'dark';
-  return 'auto';
 }

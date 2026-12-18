@@ -32,7 +32,7 @@ export function ErrorPanel({ error, canRepair, repairKinds, onRepair }: ErrorPan
         </pre>
       ) : null}
       <div class="jl-error-actions">
-        <button class="jl-btn" type="button" onClick={onRepair} disabled={!canRepair}>
+        <button class="jl-btn jl-btn-primary" type="button" onClick={onRepair} disabled={!canRepair}>
           Repair JSON
         </button>
         {canRepair && repairKinds.length > 0 ? (

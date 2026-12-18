@@ -75,31 +75,6 @@ export function RestoreIcon({ size = 14 }: IconProps) {
   );
 }
 
-export function SearchIcon({ size = 14 }: IconProps) {
-  return (
-    <svg {...base(size)}>
-      <circle cx="7" cy="7" r="4.5" />
-      <path d="m10.5 10.5 3 3" />
-    </svg>
-  );
-}
-
-export function ChevronUpIcon({ size = 14 }: IconProps) {
-  return (
-    <svg {...base(size)}>
-      <path d="m4 10 4-4 4 4" />
-    </svg>
-  );
-}
-
-export function ChevronDownIcon({ size = 14 }: IconProps) {
-  return (
-    <svg {...base(size)}>
-      <path d="m4 6 4 4 4-4" />
-    </svg>
-  );
-}
-
 export function CloseIcon({ size = 14 }: IconProps) {
   return (
     <svg {...base(size)}>
@@ -123,16 +98,6 @@ export function SlidersIcon({ size = 14 }: IconProps) {
       <circle cx="6" cy="4" r="1.5" fill="currentColor" stroke="none" />
       <circle cx="10" cy="8" r="1.5" fill="currentColor" stroke="none" />
       <circle cx="6" cy="12" r="1.5" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
-export function MoreIcon({ size = 14 }: IconProps) {
-  return (
-    <svg {...base(size)}>
-      <circle cx="3.5" cy="8" r="1" fill="currentColor" stroke="none" />
-      <circle cx="8" cy="8" r="1" fill="currentColor" stroke="none" />
-      <circle cx="12.5" cy="8" r="1" fill="currentColor" stroke="none" />
     </svg>
   );
 }

@@ -149,11 +149,16 @@ try {
   await page.goto(`${origin}/valid`);
   const overlay = page.locator("#json-lens-overlay");
   await overlay.waitFor({ state: "attached", timeout: 5000 });
-  const treeText = await shadowText(overlay);
-  check(treeText.includes("JSON Formatter"), "viewer mounted");
-  check(treeText.includes("Ada Lovelace"), "document content rendered");
-  check(treeText.includes("roles"), "nested keys rendered");
-  check(treeText.includes("3 keys"), "container counts rendered");
+  const viewerText = await shadowText(overlay);
+  check(viewerText.includes("JSON Formatter"), "viewer mounted");
+  check(viewerText.includes("Ada Lovelace"), "document content rendered");
+  check(viewerText.includes("roles"), "nested keys rendered");
+  check(
+    await overlay.evaluate(
+      (host) => host.shadowRoot?.querySelector(".jl-code") !== null,
+    ),
+    "auto-format opens on the Formatted view",
+  );
   const logo = overlay.locator(".jl-logo-img");
   const logoLoaded = await logo.evaluate(
     (image) =>
@@ -188,37 +193,55 @@ try {
     "formatted view has syntax highlighting",
   );
 
-  await clickShadowButton(overlay, "Tree");
-  await overlay.locator('input[aria-label="Search keys and values"]').fill("a");
-  const firstSearchCount = await overlay.evaluate(
-    (host) =>
-      host.shadowRoot?.querySelector(".jl-search-count")?.textContent ?? "",
-  );
-  check(
-    firstSearchCount.startsWith("1 of "),
-    "search starts at the first match",
-  );
-  const activeMatch = await overlay.evaluate(
-    (host) =>
-      host.shadowRoot?.querySelector(".is-active-match")?.textContent ?? "",
-  );
-  check(activeMatch.length > 0, "current search match is highlighted");
-  await overlay.evaluate((host) => {
-    const button = [
-      ...(host.shadowRoot?.querySelectorAll("button") ?? []),
-    ].find(
-      (candidate) => candidate.getAttribute("aria-label") === "Next match",
-    );
-    button?.click();
+  console.log("Formatting options in the page overlay");
+  await overlay
+    .getByRole("button", { name: "Formatting options" })
+    .click();
+  const pageFormatMenu = overlay.getByRole("dialog", {
+    name: "Formatting options",
   });
-  const nextSearchCount = await overlay.evaluate(
-    (host) =>
-      host.shadowRoot?.querySelector(".jl-search-count")?.textContent ?? "",
-  );
+  await pageFormatMenu.waitFor({ timeout: 3000 });
+  const pageSortKeys = overlay.getByRole("checkbox", { name: "Sort keys" });
+  await pageSortKeys.click();
+  await page.waitForTimeout(150);
   check(
-    nextSearchCount.startsWith("2 of "),
-    "next match advances the current result",
+    (await pageFormatMenu.count()) === 1,
+    "formatting menu stays open after a pointer click inside the page shadow root",
   );
+  check(await pageSortKeys.isChecked(), "formatting controls work in the page overlay");
+  const sortedPageText = await overlay.locator(".jl-code").textContent();
+  check(
+    sortedPageText.indexOf('"lastLoginAt":') <
+      sortedPageText.indexOf('"user":'),
+    "sort keys applies inside the page overlay",
+  );
+  const selectArrow = await overlay.evaluate((host) => {
+    const wrap = host.shadowRoot?.querySelector(".jl-select-wrap");
+    const select = wrap?.querySelector("select");
+    if (!wrap || !select) return null;
+    const after = getComputedStyle(wrap, "::after");
+    const style = getComputedStyle(select);
+    return {
+      appearance: style.appearance,
+      paddingRight: style.paddingRight,
+      arrowRight: after.right,
+      arrowContent: after.content,
+    };
+  });
+  check(
+    selectArrow?.appearance === "none" &&
+      selectArrow.paddingRight === "36px" &&
+      selectArrow.arrowRight === "12px" &&
+      selectArrow.arrowContent !== "none",
+    "select chevron sits inside its own padded area",
+  );
+  await pageSortKeys.click();
+  await page.waitForTimeout(150);
+  check(!(await pageSortKeys.isChecked()), "sort keys can be turned back off");
+  await page.keyboard.press("Escape");
+  await pageFormatMenu.waitFor({ state: "detached", timeout: 3000 });
+  check(true, "formatting menu closes with Escape in the page overlay");
+
 
   const restored = await clickShadowButton(overlay, "Restore page");
   check(restored, "Restore page clicked");
@@ -231,6 +254,21 @@ try {
   check(
     (await shadowText(reopenBadge)).includes("Open JSON Formatter"),
     "reopen badge shown after restore",
+  );
+  const badgeScope = await reopenBadge.evaluate((host) => {
+    const root = host.shadowRoot?.querySelector(".jl-root.jl-badge-root");
+    const button = host.shadowRoot?.querySelector(".jl-badge-btn");
+    return {
+      scoped: Boolean(root),
+      theme: root?.getAttribute("data-theme"),
+      background: button ? getComputedStyle(button).backgroundColor : "",
+    };
+  });
+  check(
+    badgeScope.scoped &&
+      badgeScope.theme === "light" &&
+      badgeScope.background !== "rgba(0, 0, 0, 0)",
+    "reopen badge resolves the viewer colour tokens",
   );
   await reopenBadge.evaluate((host) =>
     host.shadowRoot?.querySelector("button")?.click(),
@@ -263,12 +301,12 @@ try {
     () =>
       document
         .getElementById("json-lens-overlay")
-        ?.shadowRoot?.querySelector('[role="tree"]') !== null,
+        ?.shadowRoot?.querySelector(".jl-code") !== null,
     null,
     { timeout: 5000 },
   );
   const repairedText = await shadowText(invalidOverlay);
-  check(repairedText.includes("a"), "repair produced a tree");
+  check(repairedText.includes("a"), "repair produced formatted output");
   await clickShadowButton(invalidOverlay, "Restore page");
 
   console.log("Non-JSON pages");
@@ -303,23 +341,14 @@ try {
   await page.goto(`${origin}/large`);
   const largeOverlay = page.locator("#json-lens-overlay");
   await largeOverlay.waitFor({ state: "attached", timeout: 20_000 });
-  const largeRoot = largeOverlay.locator('[role="treeitem"]').first();
-  check(
-    (await largeRoot.getAttribute("aria-expanded")) === "false",
-    "large document starts collapsed",
-  );
   const largeText = await shadowText(largeOverlay);
   check(/[0-9.]+ MB/.test(largeText), "large document stats show megabytes");
   check(largeText.includes("1 key"), "singular counts are grammatical");
-  await largeOverlay.getByLabel("Search keys and values").fill("needle");
-  await largeOverlay.getByText("1 of 1").waitFor({ timeout: 10_000 });
   check(
-    (await largeOverlay.locator('[role="treeitem"]').count()) < 100,
-    "large search renders only a window around the match",
-  );
-  check(
-    (await shadowText(largeOverlay)).includes("needle-in-a-haystack"),
-    "large search reveals the matching value",
+    await largeOverlay.evaluate(
+      (host) => host.shadowRoot?.querySelector(".jl-code") !== null,
+    ),
+    "large document renders in the text view",
   );
   await clickShadowButton(largeOverlay, "Restore page");
 
@@ -348,12 +377,45 @@ try {
   await popup.goto(`chrome-extension://${extensionId}/index.html`);
   await popup.getByText("Make JSON readable").waitFor({ timeout: 5000 });
   check(true, "popup loaded");
+  const emptyActionRows = await popup.evaluate(
+    () =>
+      new Set(
+        [...document.querySelectorAll(".jl-empty-actions > *")].map((element) =>
+          Math.round(element.getBoundingClientRect().top),
+        ),
+      ).size,
+  );
+  check(emptyActionRows === 1, "empty-state actions fit in one row");
+  check(
+    (await popup.locator(".jl-grid-background .jl-grid-lines").count()) === 1,
+    "empty state has the grid background",
+  );
   await popup
     .locator("textarea")
     .fill('{"hello":[1,2],"big":12345678901234567890}');
-  await popup.getByRole("tree").waitFor({ timeout: 5000 });
+  await popup.locator(".jl-code").waitFor({ timeout: 5000 });
+  check(
+    (await popup.locator(".jl-root > .jl-grid-page .jl-grid-lines").count()) === 1,
+    "grid background stays behind the loaded document",
+  );
+  const paneFit = await popup.evaluate(() => {
+    const header = document.querySelector(".jl-output-pane .jl-pane-head");
+    const footer = document.querySelector(".jl-input-foot");
+    return {
+      headerOverflow: header ? header.scrollWidth - header.clientWidth : 1,
+      footerOverflow: footer ? footer.scrollWidth - footer.clientWidth : 1,
+    };
+  });
+  check(
+    paneFit.headerOverflow <= 0,
+    "pane actions sit inside the header with room to spare",
+  );
+  check(
+    paneFit.footerOverflow <= 0,
+    "input footer text fits on one line",
+  );
   const popupText = await popup.locator(".jl-root").textContent();
-  check(popupText.includes("hello"), "typed JSON rendered as a tree");
+  check(popupText.includes("hello"), "typed JSON rendered as formatted text");
   check(
     popupText.includes("12345678901234567890"),
     "large number preserved exactly",
@@ -373,7 +435,7 @@ try {
     rawTokens.keys > 0 && rawTokens.numbers > 0,
     "raw view has syntax highlighting",
   );
-  await popup.getByRole("tab", { name: "Tree" }).click();
+  await popup.getByRole("tab", { name: "Formatted" }).click();
 
   console.log("Copy actions");
   await popup.getByRole("button", { name: "Copy current view" }).click();
@@ -381,34 +443,6 @@ try {
     (await readClipboard(popup)).includes('"hello": ['),
     "copy current view",
   );
-  await popup.getByText("hello", { exact: true }).hover();
-  await popup.getByRole("button", { name: "Copy path $.hello" }).click();
-  check((await readClipboard(popup)) === "$.hello", "copy node path");
-  await popup.getByRole("button", { name: "Copy value at $.hello" }).click();
-  const copiedNode = await readClipboard(popup);
-  check(
-    copiedNode.trim() === "[\n  1,\n  2\n]",
-    "copy node JSON omits the key",
-  );
-
-  console.log("Keyboard navigation");
-  const rootRow = popup.getByRole("treeitem").first();
-  check(
-    (await rootRow.evaluate((element) => element.tabIndex)) === 0,
-    "root row is tabbable",
-  );
-  await rootRow.focus();
-  await popup.keyboard.press("ArrowDown");
-  const focused = await popup.evaluate(() => ({
-    level: document.activeElement?.getAttribute("aria-level"),
-    text: document.activeElement?.textContent ?? "",
-  }));
-  check(
-    focused.level === "2" && focused.text.includes("hello"),
-    "arrow keys move through the tree",
-  );
-  await popup.keyboard.press("ArrowLeft");
-
   console.log("Duplicate keys and stats");
   await popup.locator("textarea").fill('{"a":1,"a":2,"justNull":null}');
   await popup.getByText("1 duplicate key").waitFor({ timeout: 5000 });
@@ -416,14 +450,22 @@ try {
   check(duplicateText.includes("1 duplicate key"), "duplicate warning shown");
   check(duplicateText.includes("1 null"), "null count is grammatical");
   check(
-    (await popup.locator(".jl-label-key").count()) === 3,
+    (await popup.locator(".jl-code").textContent()).includes('"a": 2'),
     "duplicate entries are retained",
   );
 
   console.log("File import");
   await popup.locator('input[type="file"]').setInputFiles(samplePath);
   await popup.getByText("Loaded sample.json").waitFor({ timeout: 5000 });
-  await popup.getByText("loaded", { exact: true }).waitFor({ timeout: 5000 });
+  await popup.waitForFunction(
+    () => document.querySelector(".jl-code")?.textContent?.includes('"loaded"'),
+    null,
+    { timeout: 5000 },
+  );
+  check(
+    (await popup.locator(".jl-source").textContent()) === "sample.json",
+    "file import shows the loaded filename",
+  );
   check(true, "file import loads a document");
 
   console.log("Download");
@@ -445,7 +487,11 @@ try {
 
   console.log("Formatting options");
   await popup.locator("textarea").fill('{"b":1,"a":{"z":2,"y":[3]}}');
-  await popup.getByText("b", { exact: true }).waitFor({ timeout: 5000 });
+  await popup.waitForFunction(
+    () => document.querySelector(".jl-code")?.textContent?.includes('"b"'),
+    null,
+    { timeout: 5000 },
+  );
   await popup.getByRole("button", { name: "Formatting options" }).click();
   await popup.getByRole("checkbox", { name: "Sort keys" }).check();
   await popup.getByRole("tab", { name: "Formatted" }).click();
@@ -462,16 +508,26 @@ try {
   await popup.getByRole("button", { name: "Formatting options" }).click();
 
   console.log("Themes");
-  await popup.getByRole("button", { name: "Theme: Auto" }).click();
-  await popup.getByRole("button", { name: "Theme: Light" }).click();
+  await popup.getByRole("button", { name: "Light" }).click();
+  check(
+    (await popup.locator(".jl-root").getAttribute("data-theme")) === "light",
+    "light theme applies",
+  );
+  await popup.getByRole("button", { name: "Dark" }).click();
   check(
     (await popup.locator(".jl-root").getAttribute("data-theme")) === "dark",
     "dark theme applies",
   );
-  await popup.getByRole("button", { name: "Theme: Dark" }).click();
+  await popup.getByRole("button", { name: "Auto" }).click();
   check(
     (await popup.locator(".jl-root").getAttribute("data-theme")) === "light",
     "auto theme follows the system",
+  );
+  check(
+    (await popup
+      .getByRole("button", { name: "Auto" })
+      .getAttribute("aria-pressed")) === "true",
+    "active theme option is pressed",
   );
   const resolvedTheme = await popup
     .locator(".jl-root")
@@ -491,7 +547,7 @@ try {
   await popup.reload();
   await popup.getByText("Make JSON readable").waitFor({ timeout: 5000 });
   await popup.locator("textarea").fill('{"offline":true}');
-  await popup.getByRole("tree").waitFor({ timeout: 5000 });
+  await popup.locator(".jl-code").waitFor({ timeout: 5000 });
   check(
     (await popup.locator(".jl-root").textContent()).includes("offline"),
     "popup works offline",

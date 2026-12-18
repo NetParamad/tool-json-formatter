@@ -73,24 +73,14 @@ for (const items of [10_000, 45_000]) {
       setter.call(element, value);
       element.dispatchEvent(new Event("input", { bubbles: true }));
     }, text);
-    await page.getByRole("tree").waitFor({ timeout: 60_000 });
+    await page.locator(".jl-code").waitFor({ timeout: 60_000 });
     await page
       .locator(".jl-stats")
       .filter({ hasText: "MB" })
       .waitFor({ timeout: 60_000 });
   });
 
-  const search = await measure(async () => {
-    await page.getByLabel("Search keys and values").fill("needle");
-    await page.getByText("1 of 1").waitFor({ timeout: 60_000 });
-    await page.locator(".is-active-match").waitFor({ timeout: 60_000 });
-    await page.waitForFunction(
-      () => document.querySelectorAll('[role="treeitem"]').length > 1,
-      null,
-      { timeout: 60_000 },
-    );
-  });
-  const renderedRows = await page.locator('[role="treeitem"]').count();
+  const renderedLines = await page.locator(".jl-code-line").count();
 
   const formatted = await measure(async () => {
     await page.getByRole("tab", { name: "Formatted" }).click();
@@ -101,7 +91,7 @@ for (const items of [10_000, 45_000]) {
     await page.locator(".jl-code").waitFor({ timeout: 60_000 });
   });
   const theme = await measure(async () => {
-    await page.getByRole("button", { name: /^Theme:/ }).click();
+    await page.getByRole("button", { name: "Dark", exact: true }).click();
     await page.waitForTimeout(50);
   });
 
@@ -109,15 +99,13 @@ for (const items of [10_000, 45_000]) {
     document: `${megabytes} MB`,
     items: items.toLocaleString(),
     parse: `${parse.ms} ms`,
-    search: `${search.ms} ms`,
-    rows: renderedRows.toLocaleString(),
+    lines: renderedLines.toLocaleString(),
     formatted: `${formatted.ms} ms`,
     raw: `${raw.ms} ms`,
     theme: `${theme.ms} ms`,
     longTasks:
       [
         ...parse.long,
-        ...search.long,
         ...formatted.long,
         ...raw.long,
         ...theme.long,

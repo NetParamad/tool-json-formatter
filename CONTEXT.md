@@ -9,16 +9,12 @@ One JSON text being formatted or viewed, whether it came from a URL or was paste
 _Avoid_: file, payload, input
 
 **Node**:
-One parsed JSON value — object, array, string, number, boolean, or null — as represented in the tree.
+One parsed JSON value — object, array, string, number, boolean, or null — as represented in the Document.
 _Avoid_: element, item, value (use "value" only for the scalar payload of a node)
 
 **Entry**:
 A key/value pair inside an object Node. Duplicate keys are kept as separate Entries, never collapsed.
 _Avoid_: property, field, member
-
-**Tree view**:
-The interactive, collapsible rendering of a Document.
-_Avoid_: explorer, outline, structure view
 
 **Formatted view**:
 The indented text rendering of a Document.
@@ -37,5 +33,13 @@ A best-effort, string-aware transformation of near-JSON (comments, single quotes
 _Avoid_: fix, autocorrect, clean up
 
 **Viewer**:
-The UI that shows a Document in Tree, Formatted, or Raw view.
+The UI that shows a Document in Formatted or Raw view.
 _Avoid_: app, tool, formatter (the formatter is the operation, not the UI)
+
+**Large document**:
+A Document above the highlighting limit, shown through a virtualized window instead of a fully rendered view.
+_Avoid_: big file, heavy doc
+
+**Syntax palette**:
+The colour assignment for JSON token kinds (key, string, number, boolean, null, punctuation, comment), chosen as one unit per Document.
+_Avoid_: theme (the theme is light/dark, the palette is colour assignment), color scheme

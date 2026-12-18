@@ -8,8 +8,16 @@ describe('CodeView', () => {
     const { container } = render(<CodeView text={text} />);
 
     expect(container.querySelector('.jl-code-notice')?.textContent).toContain(
-      'syntax highlighting is off',
+      'colours cover the visible lines only',
     );
     expect(container.querySelectorAll('.jl-code-line').length).toBeLessThan(100);
+  });
+
+  it('colours the virtualized window instead of rendering plain text', () => {
+    const text = Array.from({ length: 100_000 }, (_, index) => `{"i":${index}}`).join('\n');
+    const { container } = render(<CodeView text={text} />);
+
+    expect(container.querySelectorAll('.jl-token-key').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.jl-token-number').length).toBeGreaterThan(0);
   });
 });

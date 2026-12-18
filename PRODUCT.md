@@ -12,7 +12,7 @@ Primary users are software engineers, API developers, QA testers, and technical 
 
 ## Product Purpose
 
-JSON Formatter makes JSON readable, navigable, and verifiable locally in Chrome without sending data over the network. It auto-formats JSON responses opened in browser tabs into an interactive tree/code view and provides an 800×600 popup formatter, validator, and repair tool. Success means zero friction, instant parsing without page freezing (up to 25 MB), and 100% data privacy.
+JSON Formatter makes JSON readable, navigable, and verifiable locally in Chrome without sending data over the network. It auto-formats JSON responses opened in browser tabs into a formatted code view and provides an 800×600 popup formatter, validator, and repair tool. Success means zero friction, instant parsing without page freezing (up to 25 MB), and 100% data privacy.
 
 ## Positioning
 
@@ -21,16 +21,15 @@ Private by construction: runs completely offline in Chrome with zero network cal
 ## Operating Context
 
 - **Auto-format content script**: Operates in Chrome tabs when opening API endpoints, JSON URLs, or pages serving raw JSON. Renders in a shadow DOM to isolate styles from the host page without polluting or breaking host scripts. Provides instant toggle back to raw server response ("Restore page") and an unobtrusive reopen badge.
-- **Popup tool**: 800×600 standalone utility for pasting JSON, loading local `.json` files, searching with VSCode-style regex/case/word filters, inspecting structural statistics, re-formatting with customizable indentation (2, 4, tabs, minify, sort keys), and downloading cleaned JSON.
+- **Popup tool**: 800×600 standalone utility for pasting JSON, loading local `.json` files, inspecting structural statistics, re-formatting with customizable indentation (2, 4, tabs, minify, sort keys), and downloading cleaned JSON.
 
 ## Capabilities and Constraints
 
-- **Technical Constraints**: Chrome Manifest V3 extension. No remote code execution. Max document limit of 25 MB (`MAX_DOCUMENT_CHARS = 25_000_000`) and max tree depth of 500 (`MAX_DEPTH = 500`).
+- **Technical Constraints**: Chrome Manifest V3 extension. No remote code execution. Max document limit of 25 MB (`MAX_DOCUMENT_CHARS = 25_000_000`) and max nesting depth of 500 (`MAX_DEPTH = 500`).
 - **Terminology**:
   - *Document*: The JSON text being formatted or viewed.
   - *Node*: Parsed JSON value (object, array, string, number, boolean, null).
   - *Entry*: Key/value pair inside an object Node; duplicate keys are preserved as separate Entries.
-  - *Tree view*: Collapsible hierarchy with type colors and path copying.
   - *Formatted view*: Indented syntax-highlighted code.
   - *Raw view*: Original unaltered text received.
   - *Auto-format*: Replacing JSON page with the viewer.
@@ -41,7 +40,7 @@ Private by construction: runs completely offline in Chrome with zero network cal
 
 - **Name**: JSON Formatter (short name: JSON Formatter, full: JSON Formatter — Formatter & Viewer).
 - **Tone**: Focused developer utility: concise, precise, respectful of screen estate, unobtrusive.
-- **Visual Identity**: Geist Sans & Geist Mono bundled fonts, One Light / One Dark Pro syntax palettes, crisp dark/light themes that respect system preference or user override.
+- **Visual Identity**: Noto Sans and JetBrains Mono bundled fonts with the shadcn/ui preset b3ERXGwGGG (nova, zinc) tokens, One Light / One Dark Pro syntax palettes, crisp dark/light themes that respect system preference or user override.
 
 ## Evidence on Hand
 

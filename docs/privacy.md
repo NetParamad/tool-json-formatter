@@ -15,19 +15,19 @@ JSON Formatter is a Chrome extension that formats and inspects JSON documents lo
 
 - **Documents.** JSON text is parsed and rendered entirely inside the browser. The text lives in memory for the lifetime of the popup or page viewer. Closing the popup, restoring a page, or reloading discards it.
 - **Page content.** The content script is declared for `http://*/*` and `https://*/*` so it can recognize JSON responses. On page load it checks the response's `document.contentType` and the shape of the body (whether the body is a single `<pre>` element). It reads the page text only when the response is a JSON media type (`application/json`, `text/json`, `application/x-json`, or any `application/*+json`) or when the body is a single `<pre>`; the text is used only to render the viewer. Ordinary pages are not modified and their text is not retained.
-- **Settings.** Indent style, sort-by-default, theme preference, and the auto-format toggle are stored in `chrome.storage.sync` (with a `localStorage` fallback when extension storage is unavailable). If Chrome sync is enabled in the user's browser profile, Google may sync those four settings through the user's Google account under Google's terms. Settings never contain document content.
+- **Settings.** Indent style, sort keys, wrap long lines, theme preference, JSON syntax palette, and the auto-format toggle are stored in `chrome.storage.sync` (with a `localStorage` fallback when extension storage is unavailable). If Chrome sync is enabled in the user's browser profile, Google may sync those six settings through the user's Google account under Google's terms. Settings never contain document content.
 
 ## What the extension does not do
 
 - No analytics, telemetry, crash reporting, advertising, or tracking.
-- No remote code, remote fonts, external stylesheets, or runtime network calls. The Geist fonts are bundled in the extension package.
+- No remote code, remote fonts, external stylesheets, or runtime network calls. The Noto Sans and JetBrains Mono fonts are bundled in the extension package.
 - No accounts, sessions, or document history.
 - No sale or sharing of data with third parties.
 - No reading of cookies, passwords, form fields, or browsing history.
 
 ## Permissions
 
-- **`storage`** — saves the four settings listed above.
+- **`storage`** — saves the six settings listed above.
 - **Content-script access to all HTTP and HTTPS pages** — required to detect and display JSON responses wherever the user opens them. The script runs in the top frame at `document_end`, does nothing on non-JSON pages, and can be bypassed per page with **Restore page** or globally with the auto-format toggle.
 
 ## Chrome Web Store Limited Use

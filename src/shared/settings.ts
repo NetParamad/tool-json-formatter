@@ -2,12 +2,15 @@ import type { IndentStyle } from '../core';
 
 export type ThemePreference = 'auto' | 'light' | 'dark';
 
+export type SyntaxPalette = 'default' | 'github' | 'solarized';
+
 export interface Settings {
   readonly indent: IndentStyle;
   readonly sortKeys: boolean;
   readonly wrapLines: boolean;
   readonly theme: ThemePreference;
   readonly autoFormat: boolean;
+  readonly syntaxPalette: SyntaxPalette;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -16,6 +19,7 @@ export const DEFAULT_SETTINGS: Settings = {
   wrapLines: false,
   theme: 'auto',
   autoFormat: true,
+  syntaxPalette: 'default',
 };
 
 const STORAGE_KEY = 'jsonLens.settings';
@@ -26,6 +30,10 @@ function isIndent(value: unknown): value is IndentStyle {
 
 function isTheme(value: unknown): value is ThemePreference {
   return value === 'auto' || value === 'light' || value === 'dark';
+}
+
+function isSyntaxPalette(value: unknown): value is SyntaxPalette {
+  return value === 'default' || value === 'github' || value === 'solarized';
 }
 
 function normalize(value: unknown): Settings {
@@ -39,6 +47,9 @@ function normalize(value: unknown): Settings {
     theme: isTheme(record.theme) ? record.theme : DEFAULT_SETTINGS.theme,
     autoFormat:
       typeof record.autoFormat === 'boolean' ? record.autoFormat : DEFAULT_SETTINGS.autoFormat,
+    syntaxPalette: isSyntaxPalette(record.syntaxPalette)
+      ? record.syntaxPalette
+      : DEFAULT_SETTINGS.syntaxPalette,
   };
 }
 
